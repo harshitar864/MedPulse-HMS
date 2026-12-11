@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Power BI Exports — MedPulse HMS{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Power BI CSV Exports</h1>
+    <p class="muted">Generate clean, UTF-8 star-schema CSV files ready for Power BI Desktop.</p>
+  </div>
+  <div class="header-actions">
+    <a href="{{ url_for('admin.download_exports_zip') }}" class="btn btn-outline">Download All (ZIP)</a>
+    <form method="post" action="{{ url_for('admin.generate_exports') }}" class="inline-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-primary">Generate / Refresh All CSVs</button>
+    </form>
+  </div>
+</div>
+
+<section class="card">
+  <h2>Available Export Files</h2>
+  {% if csv_files %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>File Name</th>
+          <th>Size (KB)</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for f in csv_files %}
+        <tr>
+          <td><code>{{ f.name }}</code></td>
+          <td>{{ f.size_kb }} KB</td>
+          <td>
+            <a href="{{ url_for('admin.download_export', filename=f.name) }}" class="btn btn-outline btn-sm">Download CSV</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p class="muted">No CSV files generated yet. Click <strong>Generate / Refresh All CSVs</strong> above.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>How to Connect in Power BI Desktop</h2>
+  <ol class="steps-list">
+    <li>Click <strong>Generate / Refresh All CSVs</strong> to export the latest SQLite data via Pandas.</li>
+    <li>Open <strong>Power BI Desktop</strong> → <em>Get Data</em> → <em>Text/CSV</em> (or <em>Folder</em> pointing to <code>exports/</code>).</li>
+    <li>Load <code>patients_dim.csv</code>, <code>doctors_dim.csv</code>, <code>appointments_fact.csv</code>, <code>visits_fact.csv</code>, <code>readmission_predictions_fact.csv</code>, and <code>department_kpis_summary.csv</code>.</li>
+    <li>In <em>Model View</em>, relate <code>patient_id</code> and <code>doctor_id</code> across dimension and fact tables to slice readmission risk by department, age, and length of stay.</li>
+  </ol>
+</section>
+{% endblock %}

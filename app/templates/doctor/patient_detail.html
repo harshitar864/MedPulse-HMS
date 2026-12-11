@@ -1,0 +1,245 @@
+{% extends "base.html" %}
+{% block title %}Patient Chart — {{ patient.user.full_name }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Patient Chart: {{ patient.user.full_name }}</h1>
+    <p class="muted">
+      Age: {{ patient.age }} · Gender: {{ patient.gender }} · Blood Group: {{ patient.blood_group or 'Unknown' }} · Chronic Conditions: {{ patient.chronic_conditions_count }}
+    </p>
+  </div>
+  <div class="header-actions">
+    <a href="{{ url_for('doctor.predict', patient_id=patient.id) }}" class="btn btn-primary">Predict Readmission Risk</a>
+    <a href="{{ url_for('doctor.dashboard') }}" class="btn btn-outline">Back to Dashboard</a>
+  </div>
+</div>
+
+<section class="card">
+  <form method="post" action="{{ url_for('doctor.update_patient_chronic', patient_id=patient.id) }}" class="filter-bar">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <strong>Baseline Chronic Conditions Count:</strong>
+    <input type="number" name="chronic_conditions_count" value="{{ patient.chronic_conditions_count }}" min="0" max="20" class="select-sm">
+    <button type="submit" class="btn btn-outline btn-sm">Update Count</button>
+  </form>
+</section>
+
+<div class="grid-2">
+  <section class="card">
+    <h2>Add Clinical Visit Record</h2>
+    <form method="post" action="{{ url_for('doctor.add_medical_record', patient_id=patient.id) }}" class="form-stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if appointments %}
+      <label>
+        <span>Link to Appointment (optional)</span>
+        <select name="appointment_id">
+          <option value="">Walk-in / Unlinked</option>
+          {% for appt in appointments %}
+            <option value="{{ appt.id }}" {% if appt.medical_record or appt.status == 'Cancelled' %}disabled{% endif %}>
+              #{{ appt.id }} — {{ appt.appointment_date.strftime('%Y-%m-%d %H:%M') }} ({{ appt.status }}{% if appt.medical_record %} · Recorded{% endif %})
+            </option>
+          {% endfor %}
+        </select>
+      </label>
+      {% endif %}
+
+      <label>
+        <span>Diagnosis *</span>
+        <input type="text" name="diagnosis" required placeholder="e.g. Type 2 Diabetes follow-up">
+      </label>
+
+      <label>
+        <span>Prescription *</span>
+        <textarea name="prescription" rows="2" required placeholder="Medications and dosage instructions"></textarea>
+      </label>
+
+      <label>
+        <span>Treatment Notes</span>
+        <textarea name="treatment_notes" rows="2" placeholder="Clinical observations"></textarea>
+      </label>
+
+      <div class="form-grid">
+        <label>
+          <span>Length of Stay (Days)</span>
+          <input type="number" name="length_of_stay_days" value="1" min="1" max="90">
+        </label>
+        <label>
+          <span>Lab Procedures</span>
+          <input type="number" name="num_lab_procedures" value="4" min="0" max="100">
+        </label>
+        <label>
+          <span>Medications Count</span>
+          <input type="number" name="num_medications" value="3" min="1" max="60">
+        </label>
+        <label>
+          <span>Prior Inpatient Visits</span>
+          <input type="number" name="prior_inpatient_visits" value="0" min="0" max="30">
+        </label>
+      </div>
+
+      <label>
+        <span>Discharge Disposition</span>
+        <select name="discharge_disposition">
+          {% for disp in dispositions %}
+            <option value="{{ disp }}">{{ disp }}</option>
+          {% endfor %}
+        </select>
+      </label>
+
+      <button type="submit" class="btn btn-primary">Save Medical Record</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <div class="card-header">
+      <h2>Upload Hospital Document</h2>
+      <span class="badge {{ 'badge-success' if drive_status.connected else 'badge-warning' }}">
+        {{ 'Google Drive' if drive_status.connected else 'Local Fallback' }}
+      </span>
+    </div>
+    <form method="post" action="{{ url_for('documents.upload') }}" enctype="multipart/form-data" class="form-stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="patient_id" value="{{ patient.id }}">
+      <label>
+        <span>Document Type</span>
+        <select name="doc_type">
+          <option value="Lab Report">Lab Report</option>
+          <option value="Prescription">Prescription</option>
+          <option value="Discharge Summary">Discharge Summary</option>
+          <option value="Imaging">Imaging</option>
+          <option value="Other">Other</option>
+        </select>
+      </label>
+      <label>
+        <span>Select File (PDF, PNG, JPG, TXT, CSV, DOCX)</span>
+        <input type="file" name="file" required>
+      </label>
+      <label>
+        <span>Notes</span>
+        <input type="text" name="notes" placeholder="Optional document notes">
+      </label>
+      <button type="submit" class="btn btn-primary">Upload Document</button>
+    </form>
+
+    <h3 class="mt-3">Patient Documents ({{ documents|length }})</h3>
+    {% if documents %}
+      <ul class="doc-list">
+        {% for doc in documents %}
+        <li>
+          <div>
+            <strong>{{ doc.file_name }}</strong>
+            <span class="small muted">({{ doc.doc_type }} · {{ 'Drive' if doc.storage_backend == 'google_drive' else 'Local' }})</span>
+          </div>
+          <div class="actions-cell">
+            <a href="{{ url_for('documents.preview', doc_id=doc.id) }}" target="_blank" class="btn btn-outline btn-sm">Preview</a>
+            <a href="{{ url_for('documents.download', doc_id=doc.id) }}" class="btn btn-outline btn-sm">Download</a>
+            {% if doc.drive_web_link %}
+              <a href="{{ doc.drive_web_link }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Drive</a>
+            {% endif %}
+            <form method="post" action="{{ url_for('documents.delete', doc_id=doc.id) }}" class="inline-form" data-confirm="Delete this document permanently?">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+            </form>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted small">No documents uploaded yet.</p>
+    {% endif %}
+  </section>
+</div>
+
+<section class="card">
+  <h2>Clinical History ({{ records|length }})</h2>
+  {% if records %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Diagnosis</th>
+          <th>Prescription</th>
+          <th>LOS / Labs / Meds</th>
+          <th>Disposition</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in records %}
+        <tr>
+          <td>{{ r.visit_date.strftime('%Y-%m-%d') }}</td>
+          <td><strong>{{ r.diagnosis }}</strong></td>
+          <td>{{ r.prescription }}</td>
+          <td>{{ r.length_of_stay_days }}d / {{ r.num_lab_procedures }} labs / {{ r.num_medications }} meds</td>
+          <td>{{ r.discharge_disposition }}</td>
+          <td class="actions-cell">
+            <a href="{{ url_for('documents.record_summary', record_id=r.id) }}" class="btn btn-outline btn-sm">Summary</a>
+            {% if r.doctor_id == doctor.id %}
+            <details class="inline-details">
+              <summary class="btn btn-outline btn-sm">Edit</summary>
+              <form method="post" action="{{ url_for('doctor.edit_medical_record', record_id=r.id) }}" class="edit-popover form-stack">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <label><span>Diagnosis</span><input type="text" name="diagnosis" value="{{ r.diagnosis }}" required></label>
+                <label><span>Prescription</span><textarea name="prescription" rows="2" required>{{ r.prescription }}</textarea></label>
+                <label><span>Notes</span><textarea name="treatment_notes" rows="2">{{ r.treatment_notes or '' }}</textarea></label>
+                <div class="form-grid">
+                  <label><span>LOS (d)</span><input type="number" name="length_of_stay_days" value="{{ r.length_of_stay_days }}" min="1" max="90"></label>
+                  <label><span>Labs</span><input type="number" name="num_lab_procedures" value="{{ r.num_lab_procedures }}" min="0" max="100"></label>
+                  <label><span>Meds</span><input type="number" name="num_medications" value="{{ r.num_medications }}" min="1" max="60"></label>
+                  <label><span>Prior Visits</span><input type="number" name="prior_inpatient_visits" value="{{ r.prior_inpatient_visits }}" min="0" max="30"></label>
+                </div>
+                <label>
+                  <span>Disposition</span>
+                  <select name="discharge_disposition">
+                    {% for disp in dispositions %}
+                      <option value="{{ disp }}" {% if r.discharge_disposition == disp %}selected{% endif %}>{{ disp }}</option>
+                    {% endfor %}
+                  </select>
+                </label>
+                <button type="submit" class="btn btn-primary btn-sm">Save Record</button>
+              </form>
+            </details>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p class="muted">No medical records yet.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Readmission Risk History</h2>
+  {% if predictions %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Department</th>
+          <th>Probability</th>
+          <th>Risk Tier</th>
+          <th>Model</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for pr in predictions %}
+        <tr>
+          <td>{{ pr.predicted_at.strftime('%Y-%m-%d %H:%M') }}</td>
+          <td>{{ pr.department }}</td>
+          <td>{{ (pr.risk_probability * 100)|round(1) }}%</td>
+          <td><span class="badge badge-risk-{{ pr.risk_level|lower }}">{{ pr.risk_level }}</span></td>
+          <td><code>{{ pr.model_version }}</code></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p class="muted">No predictions recorded yet. Use the <a href="{{ url_for('doctor.predict') }}">Readmission ML Predictor</a>.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Login — MedPulse HMS{% endblock %}
+{% block content %}
+<div class="auth-wrapper">
+  <div class="card auth-card">
+    <h1>Sign In</h1>
+    <p class="muted">Access your Admin, Doctor, or Patient portal.</p>
+
+    <form method="post" action="{{ url_for('auth.login') }}" class="form-stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>
+        <span>Email Address</span>
+        <input type="email" name="email" required placeholder="user@hospital.local" autocomplete="username">
+      </label>
+
+      <label>
+        <span>Password</span>
+        <input type="password" name="password" required placeholder="Enter password" autocomplete="current-password">
+      </label>
+
+      <button type="submit" class="btn btn-primary btn-block">Sign In</button>
+    </form>
+
+    <div class="auth-footer">
+      <p>New patient? <a href="{{ url_for('auth.register') }}">Create a Patient account</a></p>
+      <p class="small muted">Demo accounts and setup steps are documented in the project README.</p>
+    </div>
+  </div>
+</div>
+{% endblock %}

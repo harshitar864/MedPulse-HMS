@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}Readmission Predictor — MedPulse HMS{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>30-Day Patient Readmission Risk Predictor</h1>
+    <p class="muted">Scikit-learn classification pipeline trained on synthetic demo encounters.</p>
+  </div>
+  <a href="{{ url_for('doctor.dashboard') }}" class="btn btn-outline">Back to Dashboard</a>
+</div>
+
+<div class="grid-2">
+  <section class="card">
+    <h2>Encounter Input Features</h2>
+    <form method="post" action="{{ url_for('doctor.predict') }}" class="form-stack" id="prediction-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>
+        <span>Patient (optional — auto-fills age, gender, chronic count)</span>
+        <select name="patient_id" id="predict-patient-select">
+          <option value="">-- Custom / Unlinked Simulation --</option>
+          {% for p in patients %}
+            <option value="{{ p.id }}"
+                    data-age="{{ p.age }}"
+                    data-gender="{{ p.gender }}"
+                    data-chronic="{{ p.chronic_conditions_count }}"
+                    {% if selected_patient and selected_patient.id == p.id %}selected{% endif %}>
+              {{ p.user.full_name }} (Age {{ p.age }}, {{ p.gender }})
+            </option>
+          {% endfor %}
+        </select>
+      </label>
+
+      <div class="form-grid">
+        <label>
+          <span>Age (Years)</span>
+          <input type="number" name="age" id="pred-age" value="{{ prediction_result.features.age if prediction_result else (selected_patient.age if selected_patient else 55) }}" min="0" max="120" required>
+        </label>
+
+        <label>
+          <span>Gender</span>
+          {% set active_gender = prediction_result.features.gender if prediction_result else (selected_patient.gender if selected_patient else 'Male') %}
+          <select name="gender" id="pred-gender">
+            <option value="Male" {% if active_gender == 'Male' %}selected{% endif %}>Male</option>
+            <option value="Female" {% if active_gender == 'Female' %}selected{% endif %}>Female</option>
+            <option value="Other" {% if active_gender == 'Other' %}selected{% endif %}>Other</option>
+          </select>
+        </label>
+
+        <label>
+          <span>Department</span>
+          <select name="department" id="pred-dept">
+            {% for dept in departments %}
+              <option value="{{ dept }}" {% if (prediction_result and prediction_result.features.department == dept) or (not prediction_result and doctor and doctor.department == dept) %}selected{% endif %}>{{ dept }}</option>
+            {% endfor %}
+          </select>
+        </label>
+
+        <label>
+          <span>Discharge Disposition</span>
+          <select name="discharge_disposition" id="pred-disp">
+            {% for disp in dispositions %}
+              <option value="{{ disp }}" {% if prediction_result and prediction_result.features.discharge_disposition == disp %}selected{% endif %}>{{ disp }}</option>
+            {% endfor %}
+          </select>
+        </label>
+
+        <label>
+          <span>Length of Stay (Days)</span>
+          <input type="number" name="length_of_stay_days" id="pred-los" value="{{ prediction_result.features.length_of_stay_days if prediction_result else 4 }}" min="1" max="90" required>
+        </label>
+
+        <label>
+          <span>Lab Procedures Count</span>
+          <input type="number" name="num_lab_procedures" id="pred-labs" value="{{ prediction_result.features.num_lab_procedures if prediction_result else 10 }}" min="0" max="100" required>
+        </label>
+
+        <label>
+          <span>Medications Count</span>
+          <input type="number" name="num_medications" id="pred-meds" value="{{ prediction_result.features.num_medications if prediction_result else 6 }}" min="1" max="60" required>
+        </label>
+
+        <label>
+          <span>Prior Inpatient Visits</span>
+          <input type="number" name="prior_inpatient_visits" id="pred-prior" value="{{ prediction_result.features.prior_inpatient_visits if prediction_result else 1 }}" min="0" max="30" required>
+        </label>
+      </div>
+
+      <label>
+        <span>Chronic Conditions Count</span>
+        <input type="number" name="chronic_conditions_count" id="pred-chronic" value="{{ prediction_result.features.chronic_conditions_count if prediction_result else (selected_patient.chronic_conditions_count if selected_patient else 2) }}" min="0" max="20" required>
+      </label>
+
+      <label class="checkbox-row">
+        <input type="checkbox" name="save_to_record" id="pred-save" {% if selected_patient %}checked{% endif %}>
+        <span>Save prediction snapshot to selected patient's record on submit</span>
+      </label>
+
+      <div class="btn-row">
+        <button type="submit" class="btn btn-primary">Run Prediction</button>
+        <button type="button" class="btn btn-outline" id="async-predict-btn">Preview Only (AJAX)</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="card" id="prediction-result-card">
+    <h2>Prediction Result</h2>
+    <div id="prediction-output">
+      {% if prediction_result %}
+        <div class="risk-banner risk-{{ prediction_result.risk_level|lower }}">
+          <span class="risk-label">30-Day Readmission Risk</span>
+          <strong class="risk-score">{{ prediction_result.risk_percentage }}% ({{ prediction_result.risk_level }})</strong>
+        </div>
+        <h3>Key Contributing Factors</h3>
+        <ul class="bullet-list">
+          {% for factor in prediction_result.top_factors %}
+            <li>{{ factor }}</li>
+          {% endfor %}
+        </ul>
+        <p class="small muted mt-2">Model: <code>{{ prediction_result.model_version }}</code></p>
+        <div class="alert alert-info mt-2">{{ prediction_result.disclaimer }}</div>
+      {% else %}
+        <p class="muted">Enter patient encounter values on the left and click <strong>Predict &amp; Save</strong> or <strong>Quick Preview (AJAX)</strong>.</p>
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script id="latest-records-data" type="application/json">{{ (latest_records_map if latest_records_map is defined else {})|tojson }}</script>
+<script src="{{ url_for('static', filename='js/prediction.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}Admin Document Repository — MedPulse HMS{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Hospital Document Repository</h1>
+    <p class="muted">Audit, upload, preview, download, and manage patient documents across storage backends.</p>
+  </div>
+  <a href="{{ url_for('admin.dashboard') }}" class="btn btn-outline">Back to Dashboard</a>
+</div>
+
+<div class="grid-2-sidebar">
+  <section class="card">
+    <div class="card-header">
+      <h2>Upload Document</h2>
+      <span class="badge {{ 'badge-success' if drive_status.connected else 'badge-warning' }}">
+        {{ 'Google Drive' if drive_status.connected else 'Local Fallback' }}
+      </span>
+    </div>
+    <form method="post" action="{{ url_for('documents.upload') }}" enctype="multipart/form-data" class="form-stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>
+        <span>Target Patient *</span>
+        <select name="patient_id" required>
+          <option value="">-- Select Patient --</option>
+          {% for p in patients %}
+            <option value="{{ p.id }}">{{ p.user.full_name }} (#{{ p.id }})</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>
+        <span>Document Type</span>
+        <select name="doc_type">
+          <option value="Lab Report">Lab Report</option>
+          <option value="Prescription">Prescription</option>
+          <option value="Discharge Summary">Discharge Summary</option>
+          <option value="Imaging">Imaging</option>
+          <option value="Other">Other</option>
+        </select>
+      </label>
+      <label>
+        <span>File (PDF, PNG, JPG, TXT, CSV, DOCX)</span>
+        <input type="file" name="file" required>
+      </label>
+      <label>
+        <span>Notes</span>
+        <input type="text" name="notes" placeholder="Optional document notes">
+      </label>
+      <button type="submit" class="btn btn-primary">Upload Document</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <div class="card-header">
+      <h2>Stored Documents ({{ documents|length }})</h2>
+    </div>
+
+    <form method="get" action="{{ url_for('admin.documents') }}" class="filter-bar">
+      <select name="patient_id" class="select-sm">
+        <option value="">All Patients</option>
+        {% for p in patients %}
+          <option value="{{ p.id }}" {% if patient_filter == (p.id|string) %}selected{% endif %}>{{ p.user.full_name }}</option>
+        {% endfor %}
+      </select>
+      <select name="doc_type" class="select-sm">
+        <option value="">All Types</option>
+        {% for dt in ['Lab Report', 'Prescription', 'Discharge Summary', 'Imaging', 'Other'] %}
+          <option value="{{ dt }}" {% if doc_type_filter == dt %}selected{% endif %}>{{ dt }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="btn btn-outline btn-sm">Filter</button>
+      {% if patient_filter or doc_type_filter %}
+        <a href="{{ url_for('admin.documents') }}" class="btn btn-outline btn-sm">Reset</a>
+      {% endif %}
+    </form>
+
+    {% if documents %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>File</th>
+            <th>Patient</th>
+            <th>Type</th>
+            <th>Uploaded By</th>
+            <th>Storage</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for doc in documents %}
+          <tr>
+            <td><strong>{{ doc.file_name }}</strong><br><span class="small muted">{{ doc.uploaded_at.strftime('%Y-%m-%d %H:%M') }}</span></td>
+            <td>{{ doc.patient.user.full_name }}</td>
+            <td>{{ doc.doc_type }}</td>
+            <td>{{ doc.uploaded_by.full_name }}</td>
+            <td>
+              {% if doc.storage_backend == 'google_drive' %}
+                <span class="badge badge-success">Google Drive</span>
+              {% else %}
+                <span class="badge badge-warning">Local Fallback</span>
+              {% endif %}
+            </td>
+            <td class="actions-cell">
+              <a href="{{ url_for('documents.preview', doc_id=doc.id) }}" target="_blank" class="btn btn-outline btn-sm">Preview</a>
+              <a href="{{ url_for('documents.download', doc_id=doc.id) }}" class="btn btn-outline btn-sm">Download</a>
+              {% if doc.drive_web_link %}
+                <a href="{{ doc.drive_web_link }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Drive Link</a>
+              {% endif %}
+              <form method="post" action="{{ url_for('documents.delete', doc_id=doc.id) }}" class="inline-form" data-confirm="Delete this document permanently?">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      <p class="muted">No documents matching the current filters.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

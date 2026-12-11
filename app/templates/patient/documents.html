@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}My Documents — MedPulse HMS{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>My Hospital Documents</h1>
+    <p class="muted">Upload or download lab reports, prescriptions, and discharge summaries.</p>
+  </div>
+  <a href="{{ url_for('patient.dashboard') }}" class="btn btn-outline">Back to Dashboard</a>
+</div>
+
+<div class="grid-2-sidebar">
+  <section class="card">
+    <div class="card-header">
+      <h2>Upload Document</h2>
+      <span class="badge {{ 'badge-success' if drive_status.connected else 'badge-warning' }}">
+        {{ 'Google Drive' if drive_status.connected else 'Local Fallback' }}
+      </span>
+    </div>
+    <form method="post" action="{{ url_for('documents.upload') }}" enctype="multipart/form-data" class="form-stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>
+        <span>Document Type</span>
+        <select name="doc_type">
+          <option value="Lab Report">Lab Report</option>
+          <option value="Prescription">Prescription</option>
+          <option value="Discharge Summary">Discharge Summary</option>
+          <option value="Imaging">Imaging</option>
+          <option value="Other">Other</option>
+        </select>
+      </label>
+      <label>
+        <span>Select File (PDF, PNG, JPG, TXT, CSV, DOCX)</span>
+        <input type="file" name="file" required>
+      </label>
+      <label>
+        <span>Notes</span>
+        <input type="text" name="notes" placeholder="Optional description">
+      </label>
+      <button type="submit" class="btn btn-primary">Upload</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Stored Documents ({{ documents|length }})</h2>
+    {% if documents %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>File Name</th>
+            <th>Type</th>
+            <th>Storage</th>
+            <th>Uploaded</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for doc in documents %}
+          <tr>
+            <td>{{ doc.file_name }}</td>
+            <td>{{ doc.doc_type }}</td>
+            <td>
+              {% if doc.storage_backend == 'google_drive' %}
+                <span class="badge badge-success">Google Drive</span>
+              {% else %}
+                <span class="badge badge-warning">Local Fallback</span>
+              {% endif %}
+            </td>
+            <td>{{ doc.uploaded_at.strftime('%Y-%m-%d %H:%M') }}</td>
+            <td class="actions-cell">
+              <a href="{{ url_for('documents.preview', doc_id=doc.id) }}" target="_blank" class="btn btn-outline btn-sm">Preview</a>
+              <a href="{{ url_for('documents.download', doc_id=doc.id) }}" class="btn btn-outline btn-sm">Download</a>
+              {% if doc.drive_web_link %}
+                <a href="{{ doc.drive_web_link }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Drive</a>
+              {% endif %}
+              <form method="post" action="{{ url_for('documents.delete', doc_id=doc.id) }}" class="inline-form" data-confirm="Delete this document permanently?">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      <p class="muted">No documents uploaded yet.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Bad Request — MedPulse HMS{% endblock %}
+{% block content %}
+<div class="card empty-state">
+  <h1>400 — Invalid Request</h1>
+  <p>The submitted request or form token was invalid or expired. Please refresh and try again.</p>
+  <a href="{{ url_for('index') }}" class="btn btn-primary">Return Home</a>
+</div>
+{% endblock %}

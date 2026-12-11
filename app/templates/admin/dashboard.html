@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard — MedPulse HMS{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Admin Analytics &amp; Operations</h1>
+    <p class="muted">Hospital-wide metrics, Scikit-learn model health, and Google Drive document storage.</p>
+  </div>
+  <div class="header-actions">
+    <a href="{{ url_for('admin.manage_users') }}" class="btn btn-outline">Manage Users</a>
+    <a href="{{ url_for('admin.documents') }}" class="btn btn-outline">Documents</a>
+    <a href="{{ url_for('admin.exports') }}" class="btn btn-primary">Power BI Exports</a>
+  </div>
+</div>
+
+<div class="kpi-grid">
+  <div class="card kpi-card">
+    <span class="kpi-label">Total Patients</span>
+    <strong class="kpi-value">{{ kpis.total_patients }}</strong>
+  </div>
+  <div class="card kpi-card">
+    <span class="kpi-label">Active Doctors</span>
+    <strong class="kpi-value">{{ kpis.active_doctors }}</strong>
+    <span class="kpi-sub">{{ kpis.total_doctors }} total registered</span>
+  </div>
+  <div class="card kpi-card">
+    <span class="kpi-label">Appointments</span>
+    <strong class="kpi-value">{{ kpis.appointments.Total }}</strong>
+    <span class="kpi-sub">{{ kpis.appointments.Scheduled }} scheduled · {{ kpis.appointments.Completed }} completed</span>
+  </div>
+  <div class="card kpi-card">
+    <span class="kpi-label">Avg Length of Stay</span>
+    <strong class="kpi-value">{{ kpis.avg_length_of_stay }} <small>days</small></strong>
+  </div>
+  <div class="card kpi-card">
+    <span class="kpi-label">High-Risk Predictions</span>
+    <strong class="kpi-value text-danger">{{ kpis.risk_breakdown.High }}</strong>
+    <span class="kpi-sub">Avg predicted risk: {{ kpis.avg_readmission_risk_pct }}%</span>
+  </div>
+  <div class="card kpi-card">
+    <span class="kpi-label">Stored Documents</span>
+    <strong class="kpi-value">{{ kpis.total_documents }}</strong>
+  </div>
+</div>
+
+<div class="grid-2">
+  <section class="card">
+    <div class="card-header">
+      <h2>Readmission ML Model ({{ model_metrics.model_version }})</h2>
+      <form method="post" action="{{ url_for('admin.retrain_ml_model') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-outline btn-sm">Retrain Model</button>
+      </form>
+    </div>
+    <div class="metrics-grid">
+      <div><span class="muted">Accuracy</span><strong>{{ (model_metrics.accuracy * 100)|round(1) }}%</strong></div>
+      <div><span class="muted">ROC-AUC</span><strong>{{ model_metrics.roc_auc }}</strong></div>
+      <div><span class="muted">Precision</span><strong>{{ (model_metrics.precision * 100)|round(1) }}%</strong></div>
+      <div><span class="muted">Recall</span><strong>{{ (model_metrics.recall * 100)|round(1) }}%</strong></div>
+      <div><span class="muted">F1 Score</span><strong>{{ (model_metrics.f1_score * 100)|round(1) }}%</strong></div>
+      <div><span class="muted">Synthetic Rows</span><strong>{{ model_metrics.dataset_rows }}</strong></div>
+    </div>
+    <p class="small muted mt-2">Trained on synthetic demo data. Not intended for clinical diagnosis.</p>
+  </section>
+
+  <section class="card">
+    <div class="card-header">
+      <h2>Google Drive Storage Status</h2>
+      {% if drive_status.connected %}
+        <span class="badge badge-success">Connected (OAuth 2.0)</span>
+      {% else %}
+        <span class="badge badge-warning">Local Fallback Active</span>
+      {% endif %}
+    </div>
+    {% if drive_status.connected %}
+      <p>Documents uploaded by staff and patients are stored in your Google Drive folder and tracked in SQLite.</p>
+      <form method="post" action="{{ url_for('admin.drive_disconnect') }}" class="mt-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-outline btn-sm">Disconnect Google Drive</button>
+      </form>
+    {% elif drive_status.has_client_secret %}
+      <p>Google OAuth <code>client_secret.json</code> detected, but authorization is not complete yet.</p>
+      <a href="{{ url_for('admin.drive_authorize') }}" class="btn btn-primary btn-sm">Connect Google Drive</a>
+    {% else %}
+      <p class="muted"><code>credentials/client_secret.json</code> is not configured. Hospital documents are safely stored in local fallback storage (<code>instance/local_documents/</code>).</p>
+    {% endif %}
+  </section>
+</div>
+
+<section class="card">
+  <h2>Department Clinical Summary (Pandas Aggregation)</h2>
+  {% if kpis.department_stats %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Department</th>
+          <th>Recorded Visits</th>
+          <th>Avg Stay (Days)</th>
+          <th>Avg Medications</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in kpis.department_stats %}
+        <tr>
+          <td>{{ row.department }}</td>
+          <td>{{ row.visits }}</td>
+          <td>{{ row.avg_los }}</td>
+          <td>{{ row.avg_meds }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p class="muted">No clinical encounters recorded yet.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Recent Readmission Risk Predictions</h2>
+  {% if recent_predictions %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Patient</th>
+          <th>Department</th>
+          <th>LOS (Days)</th>
+          <th>Prior Visits</th>
+          <th>Risk Score</th>
+          <th>Tier</th>
+          <th>Predicted At</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for pred in recent_predictions %}
+        <tr>
+          <td>{{ pred.patient.user.full_name }}</td>
+          <td>{{ pred.department }}</td>
+          <td>{{ pred.length_of_stay_days }}</td>
+          <td>{{ pred.prior_inpatient_visits }}</td>
+          <td>{{ (pred.risk_probability * 100)|round(1) }}%</td>
+          <td><span class="badge badge-risk-{{ pred.risk_level|lower }}">{{ pred.risk_level }}</span></td>
+          <td>{{ pred.predicted_at.strftime('%Y-%m-%d %H:%M') }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p class="muted">No predictions generated yet.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <div class="card-header">
+    <h2>Recent Hospital Documents</h2>
+    <a href="{{ url_for('admin.documents') }}" class="btn btn-outline btn-sm">Open Document Repository</a>
+  </div>
+  {% if recent_documents %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>File Name</th>
+          <th>Patient</th>
+          <th>Type</th>
+          <th>Storage</th>
+          <th>Uploaded At</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for doc in recent_documents %}
+        <tr>
+          <td>{{ doc.file_name }}</td>
+          <td>{{ doc.patient.user.full_name }}</td>
+          <td>{{ doc.doc_type }}</td>
+          <td>
+            {% if doc.storage_backend == 'google_drive' %}
+              <span class="badge badge-success">Google Drive</span>
+            {% else %}
+              <span class="badge badge-warning">Local Fallback</span>
+            {% endif %}
+          </td>
+          <td>{{ doc.uploaded_at.strftime('%Y-%m-%d %H:%M') }}</td>
+          <td class="actions-cell">
+            <a href="{{ url_for('documents.preview', doc_id=doc.id) }}" target="_blank" class="btn btn-outline btn-sm">Preview</a>
+            <a href="{{ url_for('documents.download', doc_id=doc.id) }}" class="btn btn-outline btn-sm">Download</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p class="muted">No documents uploaded yet. <a href="{{ url_for('admin.documents') }}">Upload a document</a>.</p>
+  {% endif %}
+</section>
+{% endblock %}

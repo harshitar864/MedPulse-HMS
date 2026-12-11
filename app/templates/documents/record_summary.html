@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Encounter Summary #{{ record.id }} — MedPulse HMS{% endblock %}
+{% block content %}
+<div class="page-header no-print">
+  <div>
+    <h1>Clinical Encounter &amp; Prescription Summary</h1>
+    <p class="muted">Record #{{ record.id }} · {{ record.visit_date.strftime('%Y-%m-%d %H:%M') }}</p>
+  </div>
+  <div class="header-actions">
+    <button type="button" class="btn btn-primary" onclick="window.print()">Print Summary</button>
+    {% if current_user and current_user.role == 'doctor' %}
+      <a href="{{ url_for('doctor.patient_detail', patient_id=record.patient_id) }}" class="btn btn-outline">Back to Patient Chart</a>
+    {% else %}
+      <a href="{{ url_for('index') }}" class="btn btn-outline">Back to Dashboard</a>
+    {% endif %}
+  </div>
+</div>
+
+<section class="card">
+  <div class="grid-2">
+    <div>
+      <h2>Patient Details</h2>
+      <p><strong>Name:</strong> {{ record.patient.user.full_name }}</p>
+      <p><strong>Age / Gender:</strong> {{ record.patient.age }} yrs · {{ record.patient.gender }}</p>
+      <p><strong>Blood Group:</strong> {{ record.patient.blood_group or 'Not specified' }}</p>
+      <p><strong>Chronic Conditions:</strong> {{ record.patient.chronic_conditions_count }}</p>
+    </div>
+    <div>
+      <h2>Attending Physician</h2>
+      <p><strong>Doctor:</strong> {{ record.doctor.user.full_name }}</p>
+      <p><strong>Department:</strong> {{ record.doctor.department }}</p>
+      <p><strong>Specialization:</strong> {{ record.doctor.specialization }}</p>
+      <p><strong>Discharge Disposition:</strong> {{ record.discharge_disposition }}</p>
+    </div>
+  </div>
+
+  <hr class="divider">
+
+  <h2>Diagnosis &amp; Prescription</h2>
+  <p><strong>Diagnosis:</strong> {{ record.diagnosis }}</p>
+  <p><strong>Prescription:</strong> {{ record.prescription }}</p>
+  {% if record.treatment_notes %}
+    <p><strong>Treatment Notes:</strong> {{ record.treatment_notes }}</p>
+  {% endif %}
+  <p class="muted small">
+    Length of Stay: {{ record.length_of_stay_days }} day(s) · Lab Procedures: {{ record.num_lab_procedures }} · Medications: {{ record.num_medications }} · Prior Inpatient Visits: {{ record.prior_inpatient_visits }}
+  </p>
+
+  <div class="alert alert-info mt-2">{{ disclaimer }}</div>
+</section>
+{% endblock %}

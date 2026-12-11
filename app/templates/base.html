@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}MedPulse HMS &amp; Analytics{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="topbar-brand-row">
+        <a class="brand" href="{{ url_for('index') }}">
+          <span class="brand-badge">+</span>
+          <span>MedPulse HMS</span>
+        </a>
+        <button type="button" class="nav-toggle" id="nav-toggle" aria-label="Toggle navigation" aria-expanded="false">☰</button>
+      </div>
+
+      <div class="topbar-collapse" id="topbar-collapse">
+      {% if current_user %}
+      <nav class="nav-links" aria-label="Primary Navigation">
+        {% if current_user.role == 'admin' %}
+          <a href="{{ url_for('admin.dashboard') }}" class="{{ 'active' if request.endpoint == 'admin.dashboard' else '' }}">Dashboard</a>
+          <a href="{{ url_for('admin.manage_users') }}" class="{{ 'active' if request.endpoint == 'admin.manage_users' else '' }}">Users</a>
+          <a href="{{ url_for('admin.documents') }}" class="{{ 'active' if request.endpoint == 'admin.documents' else '' }}">Documents</a>
+          <a href="{{ url_for('admin.exports') }}" class="{{ 'active' if request.endpoint == 'admin.exports' else '' }}">Power BI Exports</a>
+        {% elif current_user.role == 'doctor' %}
+          <a href="{{ url_for('doctor.dashboard') }}" class="{{ 'active' if request.endpoint == 'doctor.dashboard' else '' }}">Dashboard</a>
+          <a href="{{ url_for('doctor.predict') }}" class="{{ 'active' if request.endpoint == 'doctor.predict' else '' }}">Readmission ML</a>
+        {% elif current_user.role == 'patient' %}
+          <a href="{{ url_for('patient.dashboard') }}" class="{{ 'active' if request.endpoint == 'patient.dashboard' else '' }}">Dashboard</a>
+          <a href="{{ url_for('patient.book_appointment') }}" class="{{ 'active' if request.endpoint == 'patient.book_appointment' else '' }}">Book Appointment</a>
+          <a href="{{ url_for('patient.documents') }}" class="{{ 'active' if request.endpoint == 'patient.documents' else '' }}">Documents</a>
+        {% endif %}
+      </nav>
+
+      <div class="user-menu">
+        <span class="role-pill role-{{ current_user.role }}">{{ current_user.role|upper }}</span>
+        <span class="user-name">{{ current_user.full_name }}</span>
+        <a href="{{ url_for('auth.change_password') }}" class="btn btn-outline btn-sm {{ 'active-btn' if request.endpoint == 'auth.change_password' else '' }}">Password</a>
+        <form action="{{ url_for('auth.logout') }}" method="post" class="inline-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-outline btn-sm">Logout</button>
+        </form>
+      </div>
+      {% else %}
+      <nav class="nav-links" aria-label="Authentication Navigation">
+        <a href="{{ url_for('auth.login') }}" class="{{ 'active' if request.endpoint == 'auth.login' else '' }}">Login</a>
+        <a href="{{ url_for('auth.register') }}" class="{{ 'active' if request.endpoint == 'auth.register' else '' }}">Patient Register</a>
+      </nav>
+      {% endif %}
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-stack">
+          {% for category, message in messages %}
+            <div class="alert alert-{{ category }}">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>{{ academic_notice }}</span>
+      <span>Built with Flask, SQLite, Pandas, Scikit-learn &amp; Google Drive API</span>
+    </div>
+  </footer>
+
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

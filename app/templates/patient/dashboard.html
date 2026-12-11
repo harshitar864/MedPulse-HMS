@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+{% block title %}Patient Portal — MedPulse HMS{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Welcome, {{ current_user.full_name }}</h1>
+    <p class="muted">Age: {{ patient.age }} · Gender: {{ patient.gender }} · Blood Group: {{ patient.blood_group or 'Not specified' }}</p>
+  </div>
+  <div class="header-actions">
+    <a href="{{ url_for('patient.documents') }}" class="btn btn-outline">My Documents</a>
+    <a href="{{ url_for('patient.book_appointment') }}" class="btn btn-primary">Book Appointment</a>
+  </div>
+</div>
+
+<div class="kpi-grid">
+  <div class="card kpi-card">
+    <span class="kpi-label">Total Appointments</span>
+    <strong class="kpi-value">{{ appointments|length }}</strong>
+  </div>
+  <div class="card kpi-card">
+    <span class="kpi-label">Medical Records</span>
+    <strong class="kpi-value">{{ records|length }}</strong>
+  </div>
+  <div class="card kpi-card">
+    <span class="kpi-label">Stored Documents</span>
+    <strong class="kpi-value">{{ documents|length }}</strong>
+  </div>
+  <div class="card kpi-card">
+    <span class="kpi-label">Latest Risk Estimate</span>
+    {% if latest_prediction %}
+      <strong class="kpi-value">{{ (latest_prediction.risk_probability * 100)|round(1) }}%</strong>
+      <span class="badge badge-risk-{{ latest_prediction.risk_level|lower }}">{{ latest_prediction.risk_level }}</span>
+    {% else %}
+      <strong class="kpi-value muted">—</strong>
+    {% endif %}
+  </div>
+</div>
+
+{% if latest_prediction %}
+<div class="alert alert-info">
+  <strong>Academic Notice:</strong> {{ disclaimer }}
+  {% if latest_factors %}
+    <div class="small mt-2">
+      <strong>Contributing Factors:</strong> {{ latest_factors|join(', ') }}
+    </div>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="grid-2-sidebar">
+  <section class="card">
+    <h2>Personal Profile</h2>
+    <form method="post" action="{{ url_for('patient.update_profile') }}" class="form-stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>
+        <span>Full Name</span>
+        <input type="text" name="full_name" value="{{ current_user.full_name }}" required>
+      </label>
+      <label>
+        <span>Date of Birth</span>
+        <input type="date" name="date_of_birth" value="{{ patient.date_of_birth.strftime('%Y-%m-%d') if patient.date_of_birth else '' }}">
+      </label>
+      <label>
+        <span>Gender</span>
+        <select name="gender">
+          {% for gopt in ['Female', 'Male', 'Other'] %}
+            <option value="{{ gopt }}" {% if patient.gender == gopt %}selected{% endif %}>{{ gopt }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>
+        <span>Blood Group</span>
+        <select name="blood_group">
+          <option value="">Not specified</option>
+          {% for bg in blood_groups %}
+            <option value="{{ bg }}" {% if patient.blood_group == bg %}selected{% endif %}>{{ bg }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>
+        <span>Phone</span>
+        <input type="text" name="phone" value="{{ patient.phone or '' }}" placeholder="555-0199">
+      </label>
+      <label>
+        <span>Address</span>
+        <input type="text" name="address" value="{{ patient.address or '' }}" placeholder="Street address">
+      </label>
+      <label>
+        <span>Emergency Contact</span>
+        <input type="text" name="emergency_contact" value="{{ patient.emergency_contact or '' }}" placeholder="Name &amp; phone">
+      </label>
+      <button type="submit" class="btn btn-outline">Update Profile</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>My Appointments</h2>
+    {% if appointments %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Date &amp; Time</th>
+            <th>Doctor</th>
+            <th>Department</th>
+            <th>Reason</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for appt in appointments %}
+          <tr>
+            <td>{{ appt.appointment_date.strftime('%Y-%m-%d %H:%M') }}</td>
+            <td>{{ appt.doctor.user.full_name }}</td>
+            <td>{{ appt.doctor.department }}</td>
+            <td>{{ appt.reason }}</td>
+            <td><span class="badge badge-status-{{ appt.status|lower }}">{{ appt.status }}</span></td>
+            <td class="actions-cell">
+              {% if appt.status == 'Scheduled' %}
+              <details class="inline-details">
+                <summary class="btn btn-outline btn-sm">Reschedule</summary>
+                <form method="post" action="{{ url_for('patient.reschedule_appointment', appt_id=appt.id) }}" class="edit-popover form-stack">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <label>
+                    <span>New Date &amp; Time</span>
+                    <input type="datetime-local" name="appointment_date" required>
+                  </label>
+                  <button type="submit" class="btn btn-primary btn-sm">Confirm New Time</button>
+                </form>
+              </details>
+              <form method="post" action="{{ url_for('patient.cancel_appointment', appt_id=appt.id) }}" class="inline-form" data-confirm="Cancel this scheduled appointment?">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-danger btn-sm">Cancel</button>
+              </form>
+              {% else %}
+                <span class="small muted">—</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      <p class="muted">No appointments booked yet. <a href="{{ url_for('patient.book_appointment') }}">Book your first visit</a>.</p>
+    {% endif %}
+  </section>
+</div>
+
+<section class="card">
+  <h2>My Medical Records &amp; Prescriptions</h2>
+  {% if records %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Doctor</th>
+          <th>Diagnosis</th>
+          <th>Prescription &amp; Notes</th>
+          <th>Stay / Disposition</th>
+          <th>Summary</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in records %}
+        <tr>
+          <td>{{ r.visit_date.strftime('%Y-%m-%d') }}</td>
+          <td>{{ r.doctor.user.full_name }} ({{ r.doctor.department }})</td>
+          <td><strong>{{ r.diagnosis }}</strong></td>
+          <td>
+            {{ r.prescription }}
+            {% if r.treatment_notes %}
+              <div class="small muted">{{ r.treatment_notes }}</div>
+            {% endif %}
+          </td>
+          <td>{{ r.length_of_stay_days }}d · {{ r.discharge_disposition }}</td>
+          <td>
+            <a href="{{ url_for('documents.record_summary', record_id=r.id) }}" class="btn btn-outline btn-sm">View / Print</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p class="muted">No clinical visits recorded yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

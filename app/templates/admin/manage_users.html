@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% block title %}Manage Users — MedPulse HMS{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>User &amp; Staff Management</h1>
+    <p class="muted">Create Doctor or Admin accounts and manage account access.</p>
+  </div>
+  <a href="{{ url_for('admin.dashboard') }}" class="btn btn-outline">Back to Dashboard</a>
+</div>
+
+<div class="grid-2-sidebar">
+  <section class="card">
+    <h2>Create Staff Account</h2>
+    <form method="post" action="{{ url_for('admin.manage_users') }}" class="form-stack" id="create-user-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>
+        <span>Role</span>
+        <select name="role" id="user-role-select">
+          <option value="doctor" selected>Doctor</option>
+          <option value="admin">Admin</option>
+        </select>
+      </label>
+
+      <label>
+        <span>Full Name *</span>
+        <input type="text" name="full_name" required placeholder="Dr. Maya Lin">
+      </label>
+
+      <label>
+        <span>Email Address *</span>
+        <input type="email" name="email" required placeholder="maya.lin@hospital.local">
+      </label>
+
+      <label>
+        <span>Temporary Password (min 6 chars) *</span>
+        <input type="password" name="password" required minlength="6">
+      </label>
+
+      <div id="doctor-only-fields" class="form-stack">
+        <label>
+          <span>Department *</span>
+          <select name="department">
+            {% for dept in departments %}
+              <option value="{{ dept }}">{{ dept }}</option>
+            {% endfor %}
+          </select>
+        </label>
+
+        <label>
+          <span>Specialization *</span>
+          <input type="text" name="specialization" placeholder="e.g. Cardiac Electrophysiology">
+        </label>
+
+        <label>
+          <span>License Number *</span>
+          <input type="text" name="license_number" placeholder="MED-CAR-2040">
+        </label>
+
+        <label>
+          <span>Phone</span>
+          <input type="text" name="phone" placeholder="555-0145">
+        </label>
+
+        <label>
+          <span>Consultation Fee ($)</span>
+          <input type="number" name="consultation_fee" value="100" min="0" step="5">
+        </label>
+      </div>
+
+      <button type="submit" class="btn btn-primary">Create Account</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <div class="card-header">
+      <h2>All Registered Users ({{ users|length }})</h2>
+    </div>
+
+    <form method="get" action="{{ url_for('admin.manage_users') }}" class="filter-bar">
+      <input type="text" name="q" value="{{ search_q }}" placeholder="Search name, email, or department..." class="input-sm">
+      <select name="role" class="select-sm">
+        <option value="">All Roles</option>
+        <option value="admin" {% if role_filter == 'admin' %}selected{% endif %}>Admin</option>
+        <option value="doctor" {% if role_filter == 'doctor' %}selected{% endif %}>Doctor</option>
+        <option value="patient" {% if role_filter == 'patient' %}selected{% endif %}>Patient</option>
+      </select>
+      <button type="submit" class="btn btn-outline btn-sm">Search</button>
+      {% if search_q or role_filter %}
+        <a href="{{ url_for('admin.manage_users') }}" class="btn btn-outline btn-sm">Reset</a>
+      {% endif %}
+    </form>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Role</th>
+            <th>Department</th>
+            <th>Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for user in users %}
+          <tr>
+            <td>{{ user.full_name }}</td>
+            <td>{{ user.email }}</td>
+            <td><span class="role-pill role-{{ user.role }}">{{ user.role }}</span></td>
+            <td>{{ user.doctor_profile.department if user.doctor_profile else '—' }}</td>
+            <td>
+              {% if user.is_active %}
+                <span class="badge badge-success">Active</span>
+              {% else %}
+                <span class="badge badge-muted">Inactive</span>
+              {% endif %}
+            </td>
+            <td class="actions-cell">
+              {% if user.id != current_user.id %}
+              <form method="post" action="{{ url_for('admin.toggle_user_status', user_id=user.id) }}" class="inline-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-outline btn-sm">
+                  {{ 'Deactivate' if user.is_active else 'Activate' }}
+                </button>
+              </form>
+              {% else %}
+                <span class="small muted">Current</span>
+              {% endif %}
+              {% if user.role == 'patient' and user.patient_profile %}
+                <a href="{{ url_for('admin.documents', patient_id=user.patient_profile.id) }}" class="btn btn-outline btn-sm">Docs</a>
+              {% endif %}
+              <details class="inline-details">
+                <summary class="btn btn-outline btn-sm">Edit</summary>
+                <form method="post" action="{{ url_for('admin.edit_user', user_id=user.id) }}" class="edit-popover form-stack">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <label>
+                    <span>Name</span>
+                    <input type="text" name="full_name" value="{{ user.full_name }}" required>
+                  </label>
+                  {% if user.role == 'doctor' and user.doctor_profile %}
+                  <label>
+                    <span>Department</span>
+                    <select name="department">
+                      {% for dept in departments %}
+                        <option value="{{ dept }}" {% if user.doctor_profile.department == dept %}selected{% endif %}>{{ dept }}</option>
+                      {% endfor %}
+                    </select>
+                  </label>
+                  <label>
+                    <span>Specialization</span>
+                    <input type="text" name="specialization" value="{{ user.doctor_profile.specialization }}">
+                  </label>
+                  <label>
+                    <span>Consultation Fee ($)</span>
+                    <input type="number" name="consultation_fee" value="{{ user.doctor_profile.consultation_fee }}" min="0" step="5">
+                  </label>
+                  {% endif %}
+                  <label>
+                    <span>Reset Password (optional)</span>
+                    <input type="password" name="new_password" minlength="6" placeholder="Leave blank to keep">
+                  </label>
+                  <button type="submit" class="btn btn-primary btn-sm">Save Changes</button>
+                </form>
+              </details>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}

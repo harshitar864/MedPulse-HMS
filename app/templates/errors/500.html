@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Server Error — MedPulse HMS{% endblock %}
+{% block content %}
+<div class="card empty-state">
+  <h1>500 — Unexpected Error</h1>
+  <p>An unexpected server error occurred. Please return to your dashboard and try again.</p>
+  <a href="{{ url_for('index') }}" class="btn btn-primary">Return Home</a>
+</div>
+{% endblock %}

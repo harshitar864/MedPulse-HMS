@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Patient Registration — MedPulse HMS{% endblock %}
+{% block content %}
+{% set fd = form_data if form_data is defined else {} %}
+<div class="auth-wrapper">
+  <div class="card auth-card auth-card-wide">
+    <h1>Patient Registration</h1>
+    <p class="muted">Create a patient account to book appointments and access records.</p>
+
+    <form method="post" action="{{ url_for('auth.register') }}" class="form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>
+        <span>Full Name *</span>
+        <input type="text" name="full_name" required placeholder="Jane Doe" value="{{ fd.get('full_name', '') }}">
+      </label>
+
+      <label>
+        <span>Email Address *</span>
+        <input type="email" name="email" required placeholder="jane@example.com" value="{{ fd.get('email', '') }}">
+      </label>
+
+      <label>
+        <span>Password (min 6 chars) *</span>
+        <input type="password" name="password" required minlength="6">
+      </label>
+
+      <label>
+        <span>Confirm Password *</span>
+        <input type="password" name="confirm_password" required minlength="6">
+      </label>
+
+      <label>
+        <span>Date of Birth</span>
+        <input type="date" name="date_of_birth" value="{{ fd.get('date_of_birth', '') }}">
+      </label>
+
+      <label>
+        <span>Gender</span>
+        <select name="gender">
+          <option value="Female" {% if fd.get('gender') == 'Female' %}selected{% endif %}>Female</option>
+          <option value="Male" {% if fd.get('gender') == 'Male' %}selected{% endif %}>Male</option>
+          <option value="Other" {% if not fd.get('gender') or fd.get('gender') == 'Other' %}selected{% endif %}>Other</option>
+        </select>
+      </label>
+
+      <label>
+        <span>Blood Group</span>
+        <select name="blood_group">
+          <option value="">Select...</option>
+          {% for bg in ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] %}
+            <option value="{{ bg }}" {% if fd.get('blood_group') == bg %}selected{% endif %}>{{ bg }}</option>
+          {% endfor %}
+        </select>
+      </label>
+
+      <label>
+        <span>Phone Number</span>
+        <input type="text" name="phone" placeholder="555-0199" value="{{ fd.get('phone', '') }}">
+      </label>
+
+      <label>
+        <span>Address</span>
+        <input type="text" name="address" placeholder="Street address" value="{{ fd.get('address', '') }}">
+      </label>
+
+      <label>
+        <span>Emergency Contact</span>
+        <input type="text" name="emergency_contact" placeholder="Name &amp; phone" value="{{ fd.get('emergency_contact', '') }}">
+      </label>
+
+      <div class="form-full">
+        <button type="submit" class="btn btn-primary btn-block">Create Patient Account</button>
+      </div>
+    </form>
+
+    <div class="auth-footer">
+      <p>Already registered? <a href="{{ url_for('auth.login') }}">Sign In</a></p>
+    </div>
+  </div>
+</div>
+{% endblock %}

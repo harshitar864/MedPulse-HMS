@@ -1,0 +1,37 @@
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Environment variables & secrets
+.env
+credentials/*.json
+!credentials/.gitkeep
+
+# Local runtime databases & storage
+instance/*.db
+instance/*.sqlite
+instance/local_documents/
+
+# Generated exports
+exports/*.csv
+
+# ML generated data & artifacts (re-generated via scripts)
+ml/data/*.csv
+ml/artifacts/*.joblib
+ml/artifacts/*.json
+
+# IDE
+.vscode/
+.idea/
+exports/
+instance/local_documents/
+.pytest_cache/
+
+credentials/

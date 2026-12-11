@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Book Appointment — MedPulse HMS{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Book an Appointment</h1>
+    <p class="muted">Filter by department, select a specialist doctor, and choose a future date/time.</p>
+  </div>
+  <a href="{{ url_for('patient.dashboard') }}" class="btn btn-outline">Back to Dashboard</a>
+</div>
+
+<section class="card form-card">
+  <form method="get" action="{{ url_for('patient.book_appointment') }}" class="filter-bar">
+    <select name="department" class="select-sm">
+      <option value="">All Departments</option>
+      {% for dept in departments %}
+        <option value="{{ dept }}" {% if dept_filter == dept %}selected{% endif %}>{{ dept }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn btn-outline btn-sm">Filter Doctors</button>
+    {% if dept_filter %}
+      <a href="{{ url_for('patient.book_appointment') }}" class="btn btn-outline btn-sm">Show All</a>
+    {% endif %}
+  </form>
+
+  <form method="post" action="{{ url_for('patient.book_appointment') }}" class="form-stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>
+      <span>Doctor &amp; Department *</span>
+      <select name="doctor_id" required>
+        <option value="">-- Choose a Doctor --</option>
+        {% for doc in doctors %}
+          <option value="{{ doc.id }}">
+            {{ doc.user.full_name }} — {{ doc.department }} ({{ doc.specialization }}, ${{ "%.0f"|format(doc.consultation_fee) }})
+          </option>
+        {% endfor %}
+      </select>
+    </label>
+
+    <label>
+      <span>Preferred Date &amp; Time *</span>
+      <input type="datetime-local" name="appointment_date" required>
+    </label>
+
+    <label>
+      <span>Reason for Visit *</span>
+      <textarea name="reason" rows="3" required placeholder="Briefly describe your symptoms or consultation need"></textarea>
+    </label>
+
+    <button type="submit" class="btn btn-primary">Confirm Appointment</button>
+  </form>
+</section>
+{% endblock %}

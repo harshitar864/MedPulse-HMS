@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}Doctor Dashboard — MedPulse HMS{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Doctor Workspace — {{ current_user.full_name }}</h1>
+    <p class="muted">{{ doctor.department }} · {{ doctor.specialization }} (License: {{ doctor.license_number }})</p>
+  </div>
+  <a href="{{ url_for('doctor.predict') }}" class="btn btn-primary">Run Readmission ML Predictor</a>
+</div>
+
+<div class="kpi-grid">
+  <div class="card kpi-card">
+    <span class="kpi-label">Assigned Appointments</span>
+    <strong class="kpi-value">{{ kpis.total_appointments }}</strong>
+  </div>
+  <div class="card kpi-card">
+    <span class="kpi-label">Scheduled</span>
+    <strong class="kpi-value">{{ kpis.scheduled }}</strong>
+  </div>
+  <div class="card kpi-card">
+    <span class="kpi-label">Completed</span>
+    <strong class="kpi-value">{{ kpis.completed }}</strong>
+  </div>
+  <div class="card kpi-card">
+    <span class="kpi-label">Clinical Records Written</span>
+    <strong class="kpi-value">{{ kpis.records_created }}</strong>
+  </div>
+  <div class="card kpi-card">
+    <span class="kpi-label">High-Risk Flagged</span>
+    <strong class="kpi-value text-danger">{{ kpis.high_risk_predictions }}</strong>
+  </div>
+</div>
+
+<section class="card">
+  <div class="card-header">
+    <h2>My Appointments</h2>
+  </div>
+  <form method="get" action="{{ url_for('doctor.dashboard') }}" class="filter-bar">
+    <input type="text" name="q" value="{{ search_q }}" placeholder="Search patient name or reason..." class="input-sm">
+    <select name="status" class="select-sm">
+      <option value="">All Statuses</option>
+      <option value="Scheduled" {% if status_filter == 'Scheduled' %}selected{% endif %}>Scheduled</option>
+      <option value="Completed" {% if status_filter == 'Completed' %}selected{% endif %}>Completed</option>
+      <option value="Cancelled" {% if status_filter == 'Cancelled' %}selected{% endif %}>Cancelled</option>
+    </select>
+    <button type="submit" class="btn btn-outline btn-sm">Filter</button>
+    {% if search_q or status_filter %}
+      <a href="{{ url_for('doctor.dashboard') }}" class="btn btn-outline btn-sm">Reset</a>
+    {% endif %}
+  </form>
+  {% if appointments %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Date &amp; Time</th>
+          <th>Patient</th>
+          <th>Reason</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for appt in appointments %}
+        <tr>
+          <td>{{ appt.appointment_date.strftime('%Y-%m-%d %H:%M') }}</td>
+          <td>
+            <a href="{{ url_for('doctor.patient_detail', patient_id=appt.patient_id) }}">
+              {{ appt.patient.user.full_name }}
+            </a>
+          </td>
+          <td>{{ appt.reason }}</td>
+          <td><span class="badge badge-status-{{ appt.status|lower }}">{{ appt.status }}</span></td>
+          <td class="actions-cell">
+            <form method="post" action="{{ url_for('doctor.update_appointment_status', appt_id=appt.id) }}" class="inline-form">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <select name="status" class="select-sm">
+                <option value="Scheduled" {% if appt.status == 'Scheduled' %}selected{% endif %}>Scheduled</option>
+                <option value="Completed" {% if appt.status == 'Completed' %}selected{% endif %}>Completed</option>
+                <option value="Cancelled" {% if appt.status == 'Cancelled' %}selected{% endif %}>Cancelled</option>
+              </select>
+              <input type="text" name="notes" value="{{ appt.notes or '' }}" placeholder="Visit note..." class="input-sm">
+              <button type="submit" class="btn btn-outline btn-sm">Update</button>
+            </form>
+            <a href="{{ url_for('doctor.patient_detail', patient_id=appt.patient_id) }}" class="btn btn-primary btn-sm">Chart</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p class="muted">No appointments assigned yet.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <div class="card-header">
+    <h2>Patient Directory</h2>
+    <input type="text" placeholder="Filter patients live..." class="input-sm" data-table-filter="doctor-patient-tbody">
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Patient Name</th>
+          <th>Age</th>
+          <th>Gender</th>
+          <th>Blood Group</th>
+          <th>Chronic Conditions</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="doctor-patient-tbody">
+        {% for p in patients %}
+        <tr>
+          <td>{{ p.user.full_name }}</td>
+          <td>{{ p.age }}</td>
+          <td>{{ p.gender }}</td>
+          <td>{{ p.blood_group or '—' }}</td>
+          <td>{{ p.chronic_conditions_count }}</td>
+          <td>
+            <a href="{{ url_for('doctor.patient_detail', patient_id=p.id) }}" class="btn btn-outline btn-sm">Open Patient Chart</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
