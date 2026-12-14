@@ -31,7 +31,8 @@ def create_app(config_class=Config) -> Flask:
 
     with app.app_context():
         db.create_all()
-
+        from database.seed import seed_database
+        seed_database()
     @app.before_request
     def load_logged_in_user():
         """Load authenticated user into flask.g for templates and RBAC checks."""
